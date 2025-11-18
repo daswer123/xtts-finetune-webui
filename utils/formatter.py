@@ -51,7 +51,11 @@ def list_files(basePath, validExts=None, contains=None):
                 audioPath = os.path.join(rootDir, filename)
                 yield audioPath
 
-def format_audio_list(audio_files, asr_model, target_language="en", out_path=None, buffer=0.2, eval_percentage=0.15, speaker_name="coqui", gradio_progress=None):
+def format_audio_metadata_only(audio_files, asr_model, target_language="en", out_path=None, eval_percentage=0.15, speaker_name="coqui", gradio_progress=None):
+    """
+    Generate metadata files only, without processing or copying audio files.
+    Perfect for when you have pre-processed audio files and just need the transcription mapping.
+    """
     audio_total_size = 0
     os.makedirs(out_path, exist_ok=True)
 
@@ -67,6 +71,89 @@ def format_audio_list(audio_files, asr_model, target_language="en", out_path=Non
         print("Warning, existing language does not match target language. Updated lang.txt with target language.")
     else:
         print("Existing language matches target language")
+
+    metadata = {"audio_file": [], "text": [], "speaker_name": []}
+    train_metadata_path = os.path.join(out_path, "metadata_train.csv")
+    eval_metadata_path = os.path.join(out_path, "metadata_eval.csv")
+
+    if gradio_progress is not None:
+        tqdm_object = gradio_progress.tqdm(audio_files, desc="Transcribing...")
+    else:
+        tqdm_object = tqdm(audio_files)
+
+    for audio_path in tqdm_object:
+        # Get audio duration without loading the full audio
+        try:
+            info = torchaudio.info(audio_path)
+            audio_total_size += info.num_frames / info.sample_rate
+        except:
+            print(f"Warning: Could not get duration for {audio_path}")
+            continue
+
+        # Transcribe the audio file
+        segments, _ = asr_model.transcribe(audio_path, language=target_language)
+        full_text = " ".join([segment.text for segment in segments])
+        full_text = multilingual_cleaners(full_text, target_language)
+
+        # Use the original audio file path (no processing/copying)
+        metadata["audio_file"].append(audio_path)
+        metadata["text"].append(full_text)
+        metadata["speaker_name"].append(speaker_name)
+
+    # Create DataFrame and split into train/eval
+    df = pandas.DataFrame(metadata)
+    if len(df) == 0:
+        return None, None, audio_total_size
+
+    # Shuffle and split
+    df_shuffled = df.sample(frac=1).reset_index(drop=True)
+    num_val_samples = int(len(df_shuffled) * eval_percentage)
+    
+    eval_df = df_shuffled[:num_val_samples]
+    train_df = df_shuffled[num_val_samples:]
+
+    # Save CSV files
+    train_df.to_csv(train_metadata_path, sep="|", index=False)
+    eval_df.to_csv(eval_metadata_path, sep="|", index=False)
+
+    # Also save JSON files for compatibility
+    train_json_path = train_metadata_path.replace('.csv', '.json')
+    eval_json_path = eval_metadata_path.replace('.csv', '.json')
+    
+    train_df.to_json(train_json_path, orient='records', indent=2)
+    eval_df.to_json(eval_json_path, orient='records', indent=2)
+
+    return train_metadata_path, eval_metadata_path, audio_total_size
+
+
+def format_audio_list(audio_files, asr_model, target_language="en", out_path=None, buffer=0.2, eval_percentage=0.15, speaker_name="coqui", gradio_progress=None, metadata_only=False):
+    audio_total_size = 0
+    os.makedirs(out_path, exist_ok=True)
+
+    lang_file_path = os.path.join(out_path, "lang.txt")
+    current_language = None
+    if os.path.exists(lang_file_path):
+        with open(lang_file_path, 'r', encoding='utf-8') as existing_lang_file:
+            current_language = existing_lang_file.read().strip()
+
+    if current_language != target_language:
+        with open(lang_file_path, 'w', encoding='utf-8') as lang_file:
+            lang_file.write(target_language + '\n')
+        print("Warning, existing language does not match target language. Updated lang.txt with target language.")
+    else:
+        print("Existing language matches target language")
+
+    # If metadata_only is True, delegate to the specialized function
+    if metadata_only:
+        return format_audio_metadata_only(
+            audio_files=audio_files,
+            asr_model=asr_model,
+            target_language=target_language,
+            out_path=out_path,
+            eval_percentage=eval_percentage,
+            speaker_name=speaker_name,
+            gradio_progress=gradio_progress
+        )
 
     metadata = {"audio_file": [], "text": [], "speaker_name": []}
     train_metadata_path = os.path.join(out_path, "metadata_train.csv")
@@ -194,5 +281,83 @@ def format_audio_list(audio_files, asr_model, target_language="en", out_path=Non
 
     final_training_set.sort_values('audio_file').to_csv(train_metadata_path, sep='|', index=False)
     final_eval_set.sort_values('audio_file').to_csv(eval_metadata_path, sep='|', index=False)
+
+    return train_metadata_path, eval_metadata_path, audio_total_size
+
+
+def format_audio_metadata_only(audio_files, asr_model, target_language="en", out_path=None, eval_percentage=0.15, speaker_name="coqui", gradio_progress=None):
+    """
+    Generate metadata files only, without processing or copying audio files.
+    Perfect for when you have pre-processed audio files and just need the transcription mapping.
+    """
+    if out_path is None:
+        raise ValueError("out_path must be provided")
+    
+    audio_total_size = 0
+    os.makedirs(out_path, exist_ok=True)
+
+    lang_file_path = os.path.join(out_path, "lang.txt")
+    current_language = None
+    if os.path.exists(lang_file_path):
+        with open(lang_file_path, 'r', encoding='utf-8') as existing_lang_file:
+            current_language = existing_lang_file.read().strip()
+
+    if current_language != target_language:
+        with open(lang_file_path, 'w', encoding='utf-8') as lang_file:
+            lang_file.write(target_language + '\n')
+        print("Warning, existing language does not match target language. Updated lang.txt with target language.")
+    else:
+        print("Existing language matches target language")
+
+    metadata = {"audio_file": [], "text": [], "speaker_name": []}
+    train_metadata_path = os.path.join(out_path, "metadata_train.csv")
+    eval_metadata_path = os.path.join(out_path, "metadata_eval.csv")
+
+    if gradio_progress is not None:
+        tqdm_object = gradio_progress.tqdm(audio_files, desc="Transcribing...")
+    else:
+        tqdm_object = tqdm(audio_files)
+
+    for audio_path in tqdm_object:
+        # Get audio duration without loading the full audio
+        try:
+            info = torchaudio.info(audio_path)
+            audio_total_size += info.num_frames / info.sample_rate
+        except:
+            print(f"Warning: Could not get duration for {audio_path}")
+            continue
+
+        # Transcribe the audio file
+        segments, _ = asr_model.transcribe(audio_path, language=target_language)
+        full_text = " ".join([segment.text for segment in segments])
+        full_text = multilingual_cleaners(full_text, target_language)
+
+        # Use the original audio file path (no processing/copying)
+        metadata["audio_file"].append(audio_path)
+        metadata["text"].append(full_text)
+        metadata["speaker_name"].append(speaker_name)
+
+    # Create DataFrame and split into train/eval
+    df = pandas.DataFrame(metadata)
+    if len(df) == 0:
+        return None, None, audio_total_size
+
+    # Shuffle and split
+    df_shuffled = df.sample(frac=1).reset_index(drop=True)
+    num_val_samples = int(len(df_shuffled) * eval_percentage)
+    
+    eval_df = df_shuffled[:num_val_samples]
+    train_df = df_shuffled[num_val_samples:]
+
+    # Save CSV files
+    train_df.to_csv(train_metadata_path, sep="|", index=False)
+    eval_df.to_csv(eval_metadata_path, sep="|", index=False)
+
+    # Also save JSON files for compatibility
+    train_json_path = train_metadata_path.replace('.csv', '.json')
+    eval_json_path = eval_metadata_path.replace('.csv', '.json')
+    
+    train_df.to_json(train_json_path, orient='records', indent=2)
+    eval_df.to_json(eval_json_path, orient='records', indent=2)
 
     return train_metadata_path, eval_metadata_path, audio_total_size

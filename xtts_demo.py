@@ -4,6 +4,16 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Set CUDA and cuDNN library paths to fix dynamic loading issues
+cuda_lib_paths = [
+    '/usr/local/lib/python3.10/dist-packages/nvidia/cudnn/lib',
+    '/usr/local/lib/python3.10/dist-packages/nvidia/cublas/lib', 
+    '/usr/local/lib/python3.10/dist-packages/ctranslate2.libs'
+]
+current_ld_path = os.environ.get('LD_LIBRARY_PATH', '')
+new_ld_path = ':'.join(cuda_lib_paths + ([current_ld_path] if current_ld_path else []))
+os.environ['LD_LIBRARY_PATH'] = new_ld_path
+
 import shutil
 import glob
 
@@ -283,7 +293,7 @@ if __name__ == "__main__":
 
             prompt_compute_btn = gr.Button(value="Step 1 - Create dataset")
         
-            def preprocess_dataset(audio_path, audio_folder_path, language, whisper_model, out_path, train_csv, eval_csv, progress=gr.Progress(track_tqdm=True)):
+            def preprocess_dataset(audio_path, audio_folder_path, language, whisper_model, out_path, train_csv, eval_csv, progress=gr.Progress(track_tqdm=True), metadata_only=False):
                 clear_gpu_cache()
             
                 train_csv = ""
@@ -311,7 +321,7 @@ if __name__ == "__main__":
                             compute_type = "float32"
                         
                         asr_model = WhisperModel(whisper_model, device=device, compute_type=compute_type)
-                        train_meta, eval_meta, audio_total_size = format_audio_list(audio_files, asr_model=asr_model, target_language=language, out_path=out_path, gradio_progress=progress)
+                        train_meta, eval_meta, audio_total_size = format_audio_list(audio_files, asr_model=asr_model, target_language=language, out_path=out_path, gradio_progress=progress, metadata_only=metadata_only)
                     except:
                         traceback.print_exc()
                         error = traceback.format_exc()
