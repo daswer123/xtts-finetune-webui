@@ -1,6 +1,5 @@
 import argparse
 import os
-import sys
 import tempfile
 from pathlib import Path
 
@@ -15,19 +14,14 @@ new_ld_path = ':'.join(cuda_lib_paths + ([current_ld_path] if current_ld_path el
 os.environ['LD_LIBRARY_PATH'] = new_ld_path
 
 import shutil
-import glob
 
 import gradio as gr
-import librosa.display
-import numpy as np
 
 import torch
 import torchaudio
 import traceback
-from utils.formatter import format_audio_list,find_latest_best_model, list_audios
+from utils.formatter import format_existing_dataset
 from utils.gpt_train import train_gpt
-
-from faster_whisper import WhisperModel
 
 from TTS.tts.configs.xtts_config import XttsConfig
 from TTS.tts.models.xtts import Xtts
@@ -174,12 +168,6 @@ if __name__ == "__main__":
         formatter_class=argparse.RawTextHelpFormatter,
     )
     parser.add_argument(
-        "--whisper_model",
-        type=str,
-        help="Name of the whisper model selected by default (Optional) Choices are: ['large-v3','large-v2', 'large', 'medium', 'small']   Default Value: 'large-v3'",
-        default="large-v3",
-    )
-    parser.add_argument(
         "--audio_folder_path",
         type=str,
         help="Path to the folder with audio files (optional)",
@@ -237,31 +225,24 @@ if __name__ == "__main__":
                 label="Output path (where data and checkpoints will be saved):",
                 value=args.out_path,
             )
-            # upload_file = gr.Audio(
-            #     sources="upload",
-            #     label="Select here the audio files that you want to use for XTTS trainining !",
-            #     type="filepath",
-            # )
-            upload_file = gr.File(
-                file_count="multiple",
-                label="Select here the audio files that you want to use for XTTS trainining (Supported formats: wav, mp3, and flac)",
-            )
-            
-            audio_folder_path = gr.Textbox(
-                label="Path to the folder with audio files (optional):",
+            processed_dataset_dir = gr.Textbox(
+                label="Path to pre-processed dataset (audio files + transcripts):",
                 value=args.audio_folder_path,
             )
-
-            whisper_model = gr.Dropdown(
-                label="Whisper Model",
-                value=args.whisper_model,
-                choices=[
-                    "large-v3",
-                    "large-v2",
-                    "large",
-                    "medium",
-                    "small"
-                ],
+            speaker_name_input = gr.Textbox(
+                label="Speaker name to store in metadata:",
+                value="coqui",
+            )
+            eval_percentage = gr.Slider(
+                label="Evaluation split percentage:",
+                minimum=0.05,
+                maximum=0.5,
+                step=0.01,
+                value=0.15,
+            )
+            transcript_extension = gr.Textbox(
+                label="Transcript file extension (per audio file):",
+                value=".txt",
             )
 
             lang = gr.Dropdown(
@@ -293,50 +274,43 @@ if __name__ == "__main__":
 
             prompt_compute_btn = gr.Button(value="Step 1 - Create dataset")
         
-            def preprocess_dataset(audio_path, audio_folder_path, language, whisper_model, out_path, train_csv, eval_csv, progress=gr.Progress(track_tqdm=True), metadata_only=False):
+            def preprocess_dataset(dataset_dir, language, speaker_name, eval_split, transcript_ext, out_path, progress=gr.Progress(track_tqdm=True)):
                 clear_gpu_cache()
             
-                train_csv = ""
-                eval_csv = ""
+                dataset_dir = (dataset_dir or "").strip()
+                if not dataset_dir:
+                    return "Please provide the path to your processed dataset.", "", ""
+                if not os.path.isdir(dataset_dir):
+                    return f"The provided dataset directory does not exist: {dataset_dir}", "", ""
+
+                transcript_ext = (transcript_ext or ".txt").strip()
+                if not transcript_ext.startswith("."):
+                    transcript_ext = f".{transcript_ext}"
+
+                metadata_out = os.path.join(out_path, "dataset")
+                os.makedirs(metadata_out, exist_ok=True)
+
+                try:
+                    train_meta, eval_meta, audio_total_size = format_existing_dataset(
+                        audio_dir=dataset_dir,
+                        target_language=language,
+                        out_path=metadata_out,
+                        eval_percentage=eval_split,
+                        speaker_name=(speaker_name or "coqui").strip() or "coqui",
+                        transcript_extension=transcript_ext,
+                        gradio_progress=progress
+                    )
+                except Exception:
+                    traceback.print_exc()
+                    error = traceback.format_exc()
+                    return f"Dataset configuration failed due to an error. Check the console for the full trace.\n Error summary: {error}", "", ""
+
+                if not train_meta or not eval_meta:
+                    return "No matching audio/transcript pairs were found in the provided directory.", "", ""
             
-                out_path = os.path.join(out_path, "dataset")
-                os.makedirs(out_path, exist_ok=True)
-            
-                if audio_folder_path:
-                    audio_files = list(list_audios(audio_folder_path))
-                else:
-                    audio_files = audio_path
-            
-                if not audio_files:
-                    return "No audio files found! Please provide files via Gradio or specify a folder path.", "", ""
-                else:
-                    try:
-                        # Loading Whisper
-                        device = "cuda" if torch.cuda.is_available() else "cpu" 
-                        
-                        # Detect compute type 
-                        if torch.cuda.is_available():
-                            compute_type = "float16"
-                        else:
-                            compute_type = "float32"
-                        
-                        asr_model = WhisperModel(whisper_model, device=device, compute_type=compute_type)
-                        train_meta, eval_meta, audio_total_size = format_audio_list(audio_files, asr_model=asr_model, target_language=language, out_path=out_path, gradio_progress=progress, metadata_only=metadata_only)
-                    except:
-                        traceback.print_exc()
-                        error = traceback.format_exc()
-                        return f"The data processing was interrupted due an error !! Please check the console to verify the full error message! \n Error summary: {error}", "", ""
-            
-                # clear_gpu_cache()
-            
-                # if audio total len is less than 2 minutes raise an error
-                if audio_total_size < 120:
-                    message = "The sum of the duration of the audios that you provided should be at least 2 minutes!"
-                    print(message)
-                    return message, "", ""
-            
-                print("Dataset Processed!")
-                return "Dataset Processed!", train_meta, eval_meta
+                minutes = audio_total_size / 60 if audio_total_size else 0
+                print("Dataset metadata created!")
+                return f"Dataset config files created successfully! Total audio: {minutes:.2f} minutes.", train_meta, eval_meta
 
 
         with gr.Tab("2 - Fine-tuning XTTS Encoder"):
@@ -663,13 +637,12 @@ if __name__ == "__main__":
             prompt_compute_btn.click(
                 fn=preprocess_dataset,
                 inputs=[
-                    upload_file,
-                    audio_folder_path,
+                    processed_dataset_dir,
                     lang,
-                    whisper_model,
-                    out_path,
-                    train_csv,
-                    eval_csv
+                    speaker_name_input,
+                    eval_percentage,
+                    transcript_extension,
+                    out_path
                 ],
                 outputs=[
                     progress_data,

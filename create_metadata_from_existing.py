@@ -28,6 +28,8 @@ def main():
                         help='Speaker name for metadata (default: coqui)')
     parser.add_argument('--eval_percentage', type=float, default=0.15,
                         help='Percentage of data for evaluation (default: 0.15)')
+    parser.add_argument('--transcript_extension', type=str, default='.txt',
+                        help='Extension of the transcript files that pair with the audio (default: .txt)')
     
     args = parser.parse_args()
     
@@ -49,7 +51,8 @@ def main():
             target_language=args.language,
             out_path=args.output_dir,
             eval_percentage=args.eval_percentage,
-            speaker_name=args.speaker_name
+            speaker_name=args.speaker_name,
+            transcript_extension=args.transcript_extension
         )
         
         if train_csv and eval_csv:
