@@ -739,10 +739,13 @@ if __name__ == "__main__":
                 outputs=[dataset_zip_file]
             )
 
+    server_name = os.environ.get("GRADIO_SERVER_NAME", "0.0.0.0")
+    server_port = int(os.environ.get("GRADIO_SERVER_PORT", args.port))
     demo.launch(
         share=args.share,
         debug=False,
-        server_port=args.port,
+        server_name=server_name,
+        server_port=server_port,
         # inweb=True,
         # server_name="localhost"
     )
