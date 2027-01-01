@@ -1,15 +1,15 @@
-faster_whisper==1.0.3
-gradio==4.44.1
-spacy==3.7.5
-coqui-tts[languages] == 0.24.2
-cutlet==0.5.0
-fugashi[unidic-lite]==1.4.0
-fastapi==0.103.1
-pydantic==2.3.0
-torch==2.1.2
-torchvision==0.16.2
-torchaudio==2.1.2
+# Install PyTorch for your hardware FIRST (see README / install.bat / install.sh),
+# then install these packages: pip install -r requirements.txt
+# Tested with Python 3.10 - 3.12 and PyTorch 2.2 - 2.6+
 
-
-
-
+coqui-tts[languages]>=0.25.0,<0.28.0
+faster-whisper>=1.0.3,<2.0.0
+gradio>=4.44.1,<6.0.0
+transformers>=4.43.0,<4.50.0
+spacy>=3.7.5,<3.9.0
+cutlet>=0.5.0
+fugashi[unidic-lite]>=1.4.0
+requests>=2.31.0
+librosa>=0.10.1
+pandas>=2.0.0
+tqdm>=4.66.0

@@ -1,5 +1,3 @@
 @echo off
-
-call venv/scripts/activate
-
-python xtts_demo.py
+call venv\Scripts\activate.bat
+python xtts_demo.py %*

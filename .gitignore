@@ -161,6 +161,8 @@ cython_debug/
 
 base_models
 finetune_models
+xtts_finetuned_models
+custom_model.pth
 /test_model
 /datasets
 /tmp

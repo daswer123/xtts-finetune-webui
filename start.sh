@@ -1,9 +1,12 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Create a Python virtual environment
-python -m venv venv
-# Activate the virtual environment
+if [[ ! -d venv ]]; then
+    echo "Virtual environment 'venv' not found. Run 'bash install.sh' first."
+    exit 1
+fi
+
+# shellcheck disable=SC1091
 source venv/bin/activate
 
-python xtts_demo.py
-
+python xtts_demo.py "$@"

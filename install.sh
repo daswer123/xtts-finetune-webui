@@ -1,13 +1,51 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Create a Python virtual environment
-python -m venv venv
-# Activate the virtual environment
+# Usage:
+#   bash install.sh              -> CUDA 12.4 PyTorch (default, NVIDIA GPU)
+#   bash install.sh --cuda cu121 -> Specific CUDA wheel tag (cu118, cu121, cu124)
+#   bash install.sh --cpu        -> CPU-only PyTorch (no GPU required)
+
+TORCH_BACKEND="${TORCH_BACKEND:-cu124}"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --cpu|cpu)
+            TORCH_BACKEND="cpu"
+            shift
+            ;;
+        --cuda)
+            TORCH_BACKEND="${2:-cu124}"
+            shift 2
+            ;;
+        cu118|cu121|cu124)
+            TORCH_BACKEND="$1"
+            shift
+            ;;
+        *)
+            echo "Unknown option: $1"
+            echo "Usage: bash install.sh [--cpu | --cuda cu118|cu121|cu124]"
+            exit 1
+            ;;
+    esac
+done
+
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+fi
+
+if [[ ! -d venv ]]; then
+    "$PYTHON_BIN" -m venv venv
+fi
+# shellcheck disable=SC1091
 source venv/bin/activate
 
-# Install other dependencies from requirements.txt
+python -m pip install --upgrade pip
+
+echo "Installing PyTorch (${TORCH_BACKEND})..."
+pip install torch torchvision torchaudio --index-url "https://download.pytorch.org/whl/${TORCH_BACKEND}"
+
+echo "Installing project dependencies..."
 pip install -r requirements.txt
-pip install torch==2.1.1+cu118 torchaudio==2.1.1+cu118 --index-url https://download.pytorch.org/whl/cu118
 
 python xtts_demo.py
-
