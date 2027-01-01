@@ -18,8 +18,9 @@ RUN groupadd -r app -g $GID && \
     useradd --no-log-init -m -r -g app app -u $UID
 
 RUN mkdir -p /app/server && chown -R $UID:$GID /app
-COPY --chown=$UID:$GID *.py *.sh *.txt *.md /app/server/
-COPY --chown=$UID:$GID utils /app/server/utils
+COPY --chown=$UID:$GID *.py *.sh *.txt *.toml *.md /app/server/
+COPY --chown=$UID:$GID xtts_finetune /app/server/xtts_finetune
+COPY --chown=$UID:$GID web /app/server/web
 
 WORKDIR /app/server
 USER $UID:$GID
@@ -33,6 +34,5 @@ RUN pip3 install --user --no-cache-dir torch torchvision torchaudio \
     python3 -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8')"
 
 EXPOSE 5003
-ENV GRADIO_ANALYTICS_ENABLED="False"
 
 CMD ["bash", "start-container.sh"]

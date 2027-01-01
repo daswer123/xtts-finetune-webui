@@ -1,6 +1,7 @@
 @echo off
 setlocal
 
+REM XTTS Fine-tune WebUI v2.0.0 installer (FastAPI + embedded SPA, 0 Node.js required)
 REM Usage:
 REM   install.bat          -> CUDA 12.4 PyTorch (default, NVIDIA GPU)
 REM   install.bat cu121    -> CUDA 12.1 PyTorch
@@ -36,4 +37,5 @@ if errorlevel 1 (
     exit /b 1
 )
 
-python xtts_demo.py
+echo Launching XTTS Fine-tune WebUI v2 on http://127.0.0.1:5003 ...
+python xtts_demo.py --open

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xtts-finetune-webui"
+version = "2.0.0"
+description = "XTTS v2 Fine-tune WebUI & Headless CLI powered by FastAPI, embedded Studio SPA, and xtts-core[train]."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "xtts-core[train]>=0.1.0",
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "python-multipart>=0.0.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+xtts-finetune-webui = "xtts_demo:main"
+xtts-finetune-cli = "headlessXttsTrain:main"
+
+[tool.setuptools.packages.find]
+include = ["xtts_finetune*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

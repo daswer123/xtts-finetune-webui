@@ -1,26 +1,56 @@
+"""Unit tests for headlessXttsTrain.py (v2.0.0 over xtts-core[train])."""
+
+from __future__ import annotations
+
+from pathlib import Path
 import sys
 import types
 import zipfile
-from pathlib import Path
 
 import pytest
 
 import headlessXttsTrain as headless
 
 
-def test_parser_accepts_input_and_legacy_input_audio():
+def test_parser_accepts_all_legacy_and_v2_flags():
     parser = headless.build_parser()
 
-    args_new = parser.parse_args(["--input", "voice.wav", "--lang", "ru", "--epochs", "8", "--yes", "--no_optimize"])
+    args_new = parser.parse_args(
+        [
+            "--input",
+            "voice.wav",
+            "--lang",
+            "ru",
+            "--num_epochs",
+            "8",
+            "--batch_size",
+            "4",
+            "--grad_acumm",
+            "64",
+            "--max_audio_length",
+            "12",
+            "--vram_profile",
+            "12gb",
+            "--yes",
+            "--no_optimize",
+            "--fp16",
+        ]
+    )
     assert args_new.input == "voice.wav"
     assert args_new.lang == "ru"
     assert args_new.epochs == 8
+    assert args_new.batch_size == 4
+    assert args_new.grad_acumm == 64
+    assert args_new.max_audio_length == 12.0
+    assert args_new.vram_profile == "12gb"
     assert args_new.yes is True
     assert args_new.no_optimize is True
+    assert args_new.fp16 is True
 
-    args_legacy = parser.parse_args(["--input_audio", "old.mp3"])
+    args_legacy = parser.parse_args(["--input_audio", "old.mp3", "--epochs", "6", "-y"])
     assert args_legacy.input == "old.mp3"
-    assert args_legacy.epochs == 10
+    assert args_legacy.epochs == 6
+    assert args_legacy.yes is True
     assert args_legacy.no_optimize is False
 
 
@@ -55,7 +85,13 @@ def test_derive_model_name(tmp_path: Path):
     assert headless.derive_model_name(str(audio), [audio], explicit_name="custom") == "custom"
     assert headless.derive_model_name(str(audio), [audio]) == "speaker_01"
     assert headless.derive_model_name(str(tmp_path), [audio]) == tmp_path.name
-    assert headless.derive_model_name("https://youtu.be/dQw4w9WgXcQ?t=5", ["https://youtu.be/dQw4w9WgXcQ?t=5"]) == "dQw4w9WgXcQ"
+    assert (
+        headless.derive_model_name(
+            "https://youtu.be/dQw4w9WgXcQ?t=5",
+            ["https://youtu.be/dQw4w9WgXcQ?t=5"],
+        )
+        == "dQw4w9WgXcQ"
+    )
 
 
 def test_zip_dataset(tmp_path: Path):
@@ -73,7 +109,7 @@ def test_zip_dataset(tmp_path: Path):
     assert "wavs/a.wav" in names
 
 
-def test_optimize_model_headless_strips_optimizer_and_dvae(tmp_path: Path, monkeypatch):
+def test_optimize_model_headless_uses_xtts_core_export(tmp_path: Path, monkeypatch):
     ckpt_file = tmp_path / "model.pth"
     ckpt_file.write_bytes(b"initial")
 
@@ -102,10 +138,11 @@ def test_optimize_model_headless_strips_optimizer_and_dvae(tmp_path: Path, monke
     fake_torch.save = fake_save
     monkeypatch.setitem(sys.modules, "torch", fake_torch)
 
-    status, out_path = headless.optimize_model_headless(ckpt_file)
+    status, out_path = headless.optimize_model_headless(ckpt_file, model_id="voice-1", language="en")
 
     assert "successfully" in status.lower()
     assert Path(out_path) == ckpt_file
     assert ckpt_file.read_bytes() == b"optimized"
+    assert (tmp_path / "manifest.json").is_file()
     assert "optimizer" not in saved_payload["obj"]
     assert set(saved_payload["obj"]["model"].keys()) == {"gpt.weight", "hifigan.weight"}

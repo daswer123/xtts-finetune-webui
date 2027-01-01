@@ -2,14 +2,7 @@
 # then install these packages: pip install -r requirements.txt
 # Tested with Python 3.10 - 3.12 and PyTorch 2.2 - 2.6+
 
-coqui-tts[languages]>=0.25.0,<0.28.0
-faster-whisper>=1.0.3,<2.0.0
-gradio>=4.44.1,<6.0.0
-transformers>=4.43.0,<4.50.0
-spacy>=3.7.5,<3.9.0
-cutlet>=0.5.0
-fugashi[unidic-lite]>=1.4.0
-requests>=2.31.0
-librosa>=0.10.1
-pandas>=2.0.0
-tqdm>=4.66.0
+xtts-core[train]>=0.1.0
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0,<1.0.0
+python-multipart>=0.0.12

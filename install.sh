@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# XTTS Fine-tune WebUI v2.0.0 installer (FastAPI + embedded SPA, 0 Node.js required)
 # Usage:
 #   bash install.sh              -> CUDA 12.4 PyTorch (default, NVIDIA GPU)
 #   bash install.sh --cuda cu121 -> Specific CUDA wheel tag (cu118, cu121, cu124)
@@ -45,7 +46,8 @@ python -m pip install --upgrade pip
 echo "Installing PyTorch (${TORCH_BACKEND})..."
 pip install torch torchvision torchaudio --index-url "https://download.pytorch.org/whl/${TORCH_BACKEND}"
 
-echo "Installing project dependencies..."
+echo "Installing XTTS Fine-tune WebUI v2 dependencies..."
 pip install -r requirements.txt
 
+echo "Launching XTTS Fine-tune WebUI v2 on http://127.0.0.1:5003 ..."
 python xtts_demo.py
