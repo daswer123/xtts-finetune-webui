@@ -18,13 +18,13 @@ while [[ $# -gt 0 ]]; do
             TORCH_BACKEND="${2:-cu124}"
             shift 2
             ;;
-        cu118|cu121|cu124)
+        cu118|cu121|cu124|cu128)
             TORCH_BACKEND="$1"
             shift
             ;;
         *)
             echo "Unknown option: $1"
-            echo "Usage: bash install.sh [--cpu | --cuda cu118|cu121|cu124]"
+            echo "Usage: bash install.sh [--cpu | --cuda cu118|cu121|cu124|cu128]"
             exit 1
             ;;
     esac

@@ -12,7 +12,7 @@ ENV APP_NAME=$APP_NAME \
     WHISPER_MODEL=$WHISPER_MODEL \
     HOME=/app/$APP_NAME
 
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -r app -g $GID && \
     useradd --no-log-init -m -r -g app app -u $UID
